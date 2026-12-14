@@ -1,0 +1,32 @@
+name: Probe Pravah PDF
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Download the PDF
+        run: |
+          curl -sSL -m 60 -w "\nHTTP status: %{http_code}\nContent type: %{content_type}\nSize: %{size_download} bytes\n" \
+            -o pravah.pdf "https://mwrdpravah.in/damsafety/control/pdfLatestReportEng"
+          file pravah.pdf
+
+      - name: Show the lake lines
+        run: |
+          pip install pdfplumber
+          python - <<'EOF'
+          import pdfplumber
+          keys = ["bhatsa", "tansa", "vaitarna", "modak"]
+          with pdfplumber.open("pravah.pdf") as pdf:
+              print("pages:", len(pdf.pages))
+              for n, page in enumerate(pdf.pages, 1):
+                  for line in (page.extract_text() or "").split("\n"):
+                      if any(k in line.lower() for k in keys):
+                          print(n, "|", line)
+          EOF
