@@ -7,26 +7,22 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
-
-      - name: Download the PDF
+      - name: Plain request (what failed last time)
+        continue-on-error: true
         run: |
-          curl -sSL -m 60 -w "\nHTTP status: %{http_code}\nContent type: %{content_type}\nSize: %{size_download} bytes\n" \
+          curl -sS -v --connect-timeout 20 -m 40 -o /dev/null \
+            "https://mwrdpravah.in/damsafety/control/pdfLatestReportEng" 2>&1 | head -40
+
+      - name: Request that looks like a browser
+        continue-on-error: true
+        run: |
+          curl -sS -L --connect-timeout 20 -m 60 \
+            -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" \
+            -H "Accept: application/pdf,*/*" \
+            -w "\nHTTP status: %{http_code}\nContent type: %{content_type}\nSize: %{size_download} bytes\n" \
             -o pravah.pdf "https://mwrdpravah.in/damsafety/control/pdfLatestReportEng"
           file pravah.pdf
 
-      - name: Show the lake lines
-        run: |
-          pip install pdfplumber
-          python - <<'EOF'
-          import pdfplumber
-          keys = ["bhatsa", "tansa", "vaitarna", "modak"]
-          with pdfplumber.open("pravah.pdf") as pdf:
-              print("pages:", len(pdf.pages))
-              for n, page in enumerate(pdf.pages, 1):
-                  for line in (page.extract_text() or "").split("\n"):
-                      if any(k in line.lower() for k in keys):
-                          print(n, "|", line)
-          EOF
+      - name: Where is this runner
+        continue-on-error: true
+        run: curl -sS -m 20 https://ipinfo.io/json
